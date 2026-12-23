@@ -1,29 +1,83 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
   <title>Approval Systems</title>
-  <link rel="icon" type="image/png" href="https://i.ibb.co/rKtKMc2f/image.png">
+
+  <!-- App Icon -->
+  <link rel="icon"
+        type="image/png"
+        href="https://i.ibb.co/rKtKMc2f/image.png">
+
+  <!-- PWA Manifest -->
+  <link rel="manifest"
+        href="/approval_system/manifest.json">
+
+  <!-- Mobile App Settings -->
+  <meta name="theme-color" content="#173b68">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <link rel="apple-touch-icon"
+        href="/approval_system/icons/icon-192.png">
+
   <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background-color: #faf6f1;
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
     }
-    #app-frame { display: block; width: 100%; height: 100%; border: 0; }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #faf6f1;
+    }
+
+    #app-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      border: 0;
+      background-color: #faf6f1;
+    }
+
     #loading {
-      position: absolute; inset: 0; display: flex; align-items: center;
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
       justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      font-size: 14px; color: #8a7a66; pointer-events: none; z-index: 1;
+      font-family: -apple-system, BlinkMacSystemFont,
+        'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      color: #8a7a66;
+      pointer-events: none;
+      z-index: 1;
+      background-color: #faf6f1;
     }
   </style>
 </head>
+
 <body>
 
-  <div id="loading">Loading secure acceptance page…</div>
+  <!-- Loading Screen -->
+  <div id="loading">
+    Loading secure acceptance page…
+  </div>
 
+  <!-- Main Application -->
   <iframe
     id="app-frame"
     title="Offer Letter Acceptance"
@@ -40,22 +94,37 @@
         'https://script.google.com/macros/s/' +
         'AKfycbwnxv3snokP1owFA0b7N-Rkb2Bw8e3j1Ak2VMkxJdR7KSw6BOPl73xeMg9w-2GDRy-m0Q/exec';
 
-      /* ---- helpers ---- */
+      /* ---------------- HELPERS ---------------- */
 
       function safeDecode(s) {
         for (var i = 0; i < 5; i++) {
           if (!/%[0-9A-Fa-f]{2}/.test(s)) break;
+
           var d;
-          try { d = decodeURIComponent(s); } catch (e) { break; }
+
+          try {
+            d = decodeURIComponent(s);
+          } catch (e) {
+            break;
+          }
+
           if (d === s) break;
+
           s = d;
         }
+
         return s;
       }
 
       function singleDecode(s) {
-        try { return decodeURIComponent(s); } catch (e) {
-          try { return decodeURI(s); } catch (e2) { return s; }
+        try {
+          return decodeURIComponent(s);
+        } catch (e) {
+          try {
+            return decodeURI(s);
+          } catch (e2) {
+            return s;
+          }
         }
       }
 
@@ -65,67 +134,128 @@
 
       function unwrapGoogleRedirect(s) {
         for (var i = 0; i < 3; i++) {
-          var m = s.match(/(?:https?:\/\/)?google\.[a-z.]+\/url\?(?:[^#]*?&)?(?:q|url)=([^&]+)/i);
+          var m = s.match(
+            /(?:https?:\/\/)?google\.[a-z.]+\/url\?(?:[^#]*?&)?(?:q|url)=([^&]+)/i
+          );
+
           if (!m) break;
+
           s = safeDecode(m[1].replace(/\+/g, ' '));
         }
+
         return s;
       }
 
-      /* ---- main resolver ---- */
+      /* ---------------- MAIN RESOLVER ---------------- */
 
       function resolveTarget() {
-        var href   = window.location.href;
-        var search = window.location.search; // includes leading '?'
+        var href = window.location.href;
+        var search = window.location.search;
 
-        // 1) Google redirect wrapper anywhere in the URL
+        // 1. Google redirect URL
         var gMatch = href.match(
           /(?:https?:\/\/)?google\.[a-z.]+(?:\/|%2F)url(?:\?|%3F)([^\s"'<>]*)/i
         );
+
         if (gMatch) {
-          var qPart  = gMatch[1];
-          var qMatch = qPart.match(/(?:^|&)(?:q|url)=([^&]+)/i);
+          var qPart = gMatch[1];
+
+          var qMatch = qPart.match(
+            /(?:^|&)(?:q|url)=([^&]+)/i
+          );
+
           if (!qMatch) {
-            // double-encoded forms: decode once, then match
-            qMatch = singleDecode(qPart).match(/(?:^|&)(?:q|url)=([^&]+)/i);
+            qMatch = singleDecode(qPart).match(
+              /(?:^|&)(?:q|url)=([^&]+)/i
+            );
           }
+
           if (qMatch) {
             var target = qMatch[1];
-            if (/%[0-9A-Fa-f]{2}/.test(target)) target = safeDecode(target);
+
+            if (/%[0-9A-Fa-f]{2}/.test(target)) {
+              target = safeDecode(target);
+            }
+
             target = unwrapGoogleRedirect(target);
-            if (isAppsScriptUrl(target)) return target;
+
+            if (isAppsScriptUrl(target)) {
+              return target;
+            }
           }
         }
 
-        // 2) Direct script.google.com URL embedded anywhere in the URL
+        // 2. Direct Apps Script URL
         var execMatch = href.match(
           /(?:https?:\/\/|https?%3A%2F%2F)script\.google\.com(?:\/|%2F)macros(?:\/|%2F)s(?:\/|%2F)[A-Za-z0-9_-]+(?:\/|%2F)(?:exec|dev)(?:[^\s"'<>]*)/i
         );
+
         if (execMatch) {
           var candidate = execMatch[0];
-          if (/%[0-9A-Fa-f]{2}/.test(candidate)) candidate = safeDecode(candidate);
-          if (isAppsScriptUrl(candidate)) return candidate;
+
+          if (/%[0-9A-Fa-f]{2}/.test(candidate)) {
+            candidate = safeDecode(candidate);
+          }
+
+          if (isAppsScriptUrl(candidate)) {
+            return candidate;
+          }
         }
 
-        // 3) Just forward any query string to the base URL
+        // 3. Forward query parameters
         if (search && search.length > 1) {
           return APP_SCRIPT_BASE + search;
         }
 
-        // 4) Default: base login page
+        // 4. Default login page
         return APP_SCRIPT_BASE;
       }
+
+      /* ---------------- LOAD APPLICATION ---------------- */
 
       var target = resolveTarget();
 
       var frame = document.getElementById('app-frame');
+      var loader = document.getElementById('loading');
+
       frame.src = target;
 
       frame.addEventListener('load', function () {
-        var loader = document.getElementById('loading');
-        if (loader) loader.style.display = 'none';
+        if (loader) {
+          loader.style.display = 'none';
+        }
       });
+
+      // Show an error if the iframe fails to load
+      frame.addEventListener('error', function () {
+        if (loader) {
+          loader.textContent =
+            'Unable to load the application. Please check your internet connection.';
+        }
+      });
+
     })();
+  </script>
+
+  <!-- PWA Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+
+        navigator.serviceWorker.register(
+          '/approval_system/sw.js',
+          {
+            scope: '/approval_system/'
+          }
+        ).catch(function (error) {
+          console.error(
+            'Service Worker Registration Failed:',
+            error
+          );
+        });
+
+      });
+    }
   </script>
 
 </body>
