@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -78,10 +77,12 @@
   </div>
 
   <!-- Main Application -->
+  <!-- credentialless = load without Google cookies, like Incognito -->
   <iframe
     id="app-frame"
     title="Offer Letter Acceptance"
     allow="clipboard-write"
+    credentialless
     referrerpolicy="no-referrer-when-downgrade"
     sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals">
   </iframe>
