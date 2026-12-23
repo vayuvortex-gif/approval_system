@@ -6,7 +6,6 @@
   <title>Approval Systems</title>
   <link rel="icon" type="image/png" href="https://i.ibb.co/rKtKMc2f/image.png">
   <style>
-    /* Full-screen, no scrollbars, iframe fills the viewport */
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -14,7 +13,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #faf6f1; /* fallback while iframe loads */
+      background-color: #faf6f1;
     }
     #app-frame {
       display: block;
@@ -22,7 +21,6 @@
       height: 100%;
       border: 0;
     }
-    /* Optional: a subtle loading indicator behind the iframe */
     #loading {
       position: absolute;
       inset: 0;
@@ -39,10 +37,8 @@
 </head>
 <body>
 
-  <!-- Loading text shown until the iframe is ready -->
   <div id="loading">Loading secure acceptance page…</div>
 
-  <!-- The iframe that hosts your Apps Script web app -->
   <iframe
     id="app-frame"
     title="Offer Letter Acceptance"
@@ -55,180 +51,101 @@
     (function () {
       'use strict';
 
-      /* ------------------------------------------------------------------
-         Configuration
-         ------------------------------------------------------------------ */
-      var APP_SCRIPT_BASE =
-        'https://script.google.com/macros/s/' +
-        'AKfycbwnxv3snokP1owFA0b7N-Rkb2Bw8e3j1Ak2VMkxJdR7KSw6BOPl73xeMg9w-2GDRy-m0Q/exec';
+      var APP_SCRIPT_BASE = 'https://script.google.com/macros/s/AKfycbwnxv3snokP1owFA0b7N-Rkb2Bw8e3j1Ak2VMkxJdR7KSw6BOPl73xeMg9w-2GDRy-m0Q/exec';
 
-      // Only these hosts are allowed inside the iframe.
-      var ALLOWED_HOST = /(^|\.)(google\.com|googleusercontent\.com|googleapis\.com)$/i;
-
-      // Query-string keys we look at, in priority order.
-      var PARAM_KEYS = ['url', 'u', 'id', 'q', 'target', 'src', 'link'];
-
-      /* ------------------------------------------------------------------
-         Helpers
-         ------------------------------------------------------------------ */
-      function fail(message) {
-        document.body.innerHTML =
-          '<div style="display:flex;align-items:center;justify-content:center;' +
-          'height:100vh;font-family:system-ui,-apple-system,sans-serif;' +
-          'color:#8a7a66;text-align:center;padding:24px;line-height:1.5;">' +
-          '<p style="max-width:420px;margin:0;">' + message + '</p>' +
-          '</div>';
-      }
-
-      function decodeSafely(value) {
-        try { return decodeURIComponent(value); }
-        catch (e) { return value; }
-      }
-
-      /* ------------------------------------------------------------------
-         Read the raw link the user was given.
-         Supports:
-           ?url=<encoded url>
-           ?id=<doc id>
-           ?id=<full apps script url>
-           ?q=<google redirect url>
-           #url=... (hash form)
-         ------------------------------------------------------------------ */
-      function getRawTarget() {
-        var params = new URLSearchParams(window.location.search);
-        var i, value;
-
-        for (i = 0; i < PARAM_KEYS.length; i++) {
-          value = params.get(PARAM_KEYS[i]);
-          if (value && value.trim()) return value.trim();
+      /* Decode percent-encoding safely (multiple layers) */
+      function safeDecode(s) {
+        for (var i = 0; i < 4; i++) {
+          if (!/%[0-9A-Fa-f]{2}/.test(s)) break;
+          var d;
+          try { d = decodeURIComponent(s); }
+          catch (e) { try { d = decodeURI(s); } catch (e2) { break; } }
+          if (d === s) break;
+          s = d;
         }
+        return s;
+      }
 
-        // Fallback: any query value that already looks like a Google URL
-        var found = '';
-        params.forEach(function (val) {
-          if (!found && /script\.google\.com|google\.[a-z.]+\/url/i.test(val)) {
-            found = val.trim();
-          }
+      /* Unwrap google.com/url?q=... redirects (possibly nested) */
+      function unwrapGoogleRedirect(s) {
+        for (var i = 0; i < 3; i++) {
+          var m = s.match(/google\.[a-z.]+\/url\?(?:[^#]*?&)?(?:q|url)=([^&]+)/i);
+          if (!m) break;
+          s = m[1].replace(/\+/g, ' ');
+          s = safeDecode(s);
+        }
+        return s;
+      }
+
+      /* Pull the raw target from the page URL */
+      function extractRawTarget() {
+        var href = window.location.href;
+
+        // 1) Scan the full href for a Google URL.
+        //    This catches URLs with & and ? that get truncated by URLSearchParams.
+        var hrefMatches = href.match(/(?:https?:\/\/)?(?:script\.google\.com|google\.[a-z.]+\/url)[^\s"'<>]*/gi) || [];
+        var hrefBest = '';
+        hrefMatches.forEach(function (m) {
+          if (m.length > hrefBest.length) hrefBest = m;
         });
-        if (found) return found;
+        if (hrefBest) return hrefBest;
 
-        // Hash form: #?id=...
-        var hash = (window.location.hash || '').replace(/^#/, '');
-        if (hash) {
-          if (hash.charAt(0) === '?') hash = hash.slice(1);
-          var hp = new URLSearchParams(hash);
-          for (i = 0; i < PARAM_KEYS.length; i++) {
-            value = hp.get(PARAM_KEYS[i]);
-            if (value && value.trim()) return value.trim();
-          }
+        // 2) Fall back to named query parameters
+        var params = new URLSearchParams(window.location.search);
+        var keys = ['url', 'id', 'q', 'target', 'link', 'u', 'src', 'uri'];
+        for (var i = 0; i < keys.length; i++) {
+          var v = params.get(keys[i]);
+          if (v && v.trim()) return v.trim();
         }
+
+        // 3) Fall back to the hash fragment
+        var hash = window.location.hash || '';
+        var hashMatches = hash.match(/(?:https?:\/\/)?(?:script\.google\.com|google\.[a-z.]+\/url)[^\s"'<>]*/gi) || [];
+        var hashBest = '';
+        hashMatches.forEach(function (m) {
+          if (m.length > hashBest.length) hashBest = m;
+        });
+        if (hashBest) return hashBest;
 
         return '';
       }
 
-      /* ------------------------------------------------------------------
-         Normalise the raw value:
-           - undo percent-encoding (one or more layers)
-           - unwrap google.com/url?q=... redirects (possibly nested)
-         ------------------------------------------------------------------ */
-      function unwrap(raw) {
-        var s = String(raw == null ? '' : raw).trim();
-        if (!s) return '';
+      /* Turn whatever we found into a valid iframe src */
+      function buildTarget(raw) {
+        if (!raw) return APP_SCRIPT_BASE;
 
-        // 1) Undo one or more layers of percent-encoding
-        for (var d = 0; d < 3; d++) {
-          if (!/^https?%3A/i.test(s)) break;
-          var decoded = decodeSafely(s);
-          if (decoded === s) break;
-          s = decoded;
+        var s = String(raw).trim();
+
+        // Decode clearly percent-encoded forms
+        if (/^https?%3A/i.test(s) ||
+            /script\.google\.com%2F/i.test(s) ||
+            /google\.[a-z.]+%2Furl/i.test(s)) {
+          s = safeDecode(s);
         }
 
-        // 2) Follow google.com/url?q=... wrappers
-        for (var g = 0; g < 3; g++) {
-          if (!/google\.[a-z.]+\/url/i.test(s)) break;
+        // Unwrap google.com/url redirects
+        s = unwrapGoogleRedirect(s);
 
-          var next = '';
-          try {
-            var parsed = new URL(s);
-            next = parsed.searchParams.get('q') || parsed.searchParams.get('url') || '';
-          } catch (e) {
-            var m = s.match(/[?&](?:q|url)=([^&]+)/i);
-            if (m) next = decodeSafely(m[1].replace(/\+/g, '%20'));
-          }
+        // Decode once more if the unwrapped value is still encoded
+        if (/^https?%3A/i.test(s)) s = safeDecode(s);
 
-          if (!next) break;
-
-          s = next.trim();
-
-          // The inner target may itself be percent-encoded again
-          for (var d2 = 0; d2 < 3; d2++) {
-            if (!/^https?%3A/i.test(s)) break;
-            var d3 = decodeSafely(s);
-            if (d3 === s) break;
-            s = d3;
-          }
+        // Add https:// when the scheme is missing
+        if (/^(script\.google\.com|google\.[a-z.]+\/)/i.test(s)) {
+          s = 'https://' + s;
         }
 
-        return s;
+        // Full URL → use directly
+        if (/^https?:\/\//i.test(s)) return s;
+
+        // Otherwise treat it as a bare document id
+        return APP_SCRIPT_BASE + '?id=' + encodeURIComponent(s);
       }
 
-      /* ------------------------------------------------------------------
-         Turn the normalised value into a safe iframe src.
-         ------------------------------------------------------------------ */
-      function buildSrc(raw) {
-        var s = unwrap(raw);
-        if (!s) return '';
-
-        // Allow a scheme-less Apps Script link
-        if (/^script\.google\.com\//i.test(s)) s = 'https://' + s;
-
-        // --- Case A: a full URL -----------------------------------------
-        if (/^https?:\/\//i.test(s)) {
-          var u;
-          try { u = new URL(s); }
-          catch (e) { return ''; }
-
-          if (!ALLOWED_HOST.test(u.hostname)) return '';
-
-          // Must point at an Apps Script deployment (exec / dev) or at the
-          // googleusercontent result page Apps Script redirects to.
-          var isAppsScript = /\/macros\/s\/[A-Za-z0-9_-]+\/(exec|dev)\/?$/i.test(u.pathname) ||
-                             /\/macros\/s\/[A-Za-z0-9_-]+\/(exec|dev)\//i.test(u.pathname);
-          var isUserContent = /script\.googleusercontent\.com$/i.test(u.hostname);
-
-          if (!isAppsScript && !isUserContent) return '';
-
-          // Preserve the original query string exactly as supplied
-          // (?p=api&uuid=...&email=... etc.)
-          return s;
-        }
-
-        // --- Case B: a bare document id ---------------------------------
-        var docId = s.replace(/^[?&]*(id=)?/i, '');
-        if (!docId) return '';
-
-        return APP_SCRIPT_BASE + '?id=' + encodeURIComponent(docId);
-      }
-
-      /* ------------------------------------------------------------------
-         Boot
-         ------------------------------------------------------------------ */
-      var rawTarget = getRawTarget();
-
-      if (!rawTarget) {
-        fail('Missing document reference. Please use the link from your acceptance email.');
-        return;
-      }
-
-      var iframeSrc = buildSrc(rawTarget);
-
-      if (!iframeSrc) {
-        fail('This acceptance link is not valid or has expired. Please use the link from your acceptance email.');
-        return;
-      }
+      var raw = extractRawTarget();
+      var target = buildTarget(raw);
 
       var frame = document.getElementById('app-frame');
-      frame.src = iframeSrc;
+      frame.src = target;
 
       frame.addEventListener('load', function () {
         var loader = document.getElementById('loading');
