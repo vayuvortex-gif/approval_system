@@ -8,16 +8,13 @@
 
   <title>Approval Systems</title>
 
-  <!-- App Icon -->
   <link rel="icon"
         type="image/png"
         href="https://i.ibb.co/rKtKMc2f/image.png">
 
-  <!-- PWA Manifest -->
   <link rel="manifest"
         href="/approval_system/manifest.json">
 
-  <!-- Mobile App Settings -->
   <meta name="theme-color" content="#173b68">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,6 +22,12 @@
 
   <link rel="apple-touch-icon"
         href="/approval_system/icons/icon-192.png">
+
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <link rel="dns-prefetch" href="https://script.google.com">
+  <link rel="dns-prefetch" href="https://script.googleusercontent.com">
+  <link rel="dns-prefetch" href="https://i.ibb.co">
 
   <style>
     *,
@@ -51,41 +54,18 @@
       border: 0;
       background-color: #faf6f1;
     }
-
-    #loading {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont,
-        'Segoe UI', Roboto, sans-serif;
-      font-size: 14px;
-      color: #8a7a66;
-      pointer-events: none;
-      z-index: 1;
-      background-color: #faf6f1;
-    }
   </style>
 </head>
 
 <body>
 
-  <!-- Loading Screen -->
-  <div id="loading">
-    Loading secure acceptance page…
-  </div>
-
-  <!-- Main Application -->
-  <!-- credentialless = load without Google cookies, like Incognito -->
   <iframe
     id="app-frame"
     title="Offer Letter Acceptance"
     allow="clipboard-write"
     credentialless
     referrerpolicy="no-referrer-when-downgrade"
-    sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals">
-  </iframe>
+    sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals"></iframe>
 
   <script>
     (function () {
@@ -94,8 +74,6 @@
       var APP_SCRIPT_BASE =
         'https://script.google.com/macros/s/' +
         'AKfycbwnxv3snokP1owFA0b7N-Rkb2Bw8e3j1Ak2VMkxJdR7KSw6BOPl73xeMg9w-2GDRy-m0Q/exec';
-
-      /* ---------------- HELPERS ---------------- */
 
       function safeDecode(s) {
         for (var i = 0; i < 5; i++) {
@@ -147,13 +125,10 @@
         return s;
       }
 
-      /* ---------------- MAIN RESOLVER ---------------- */
-
       function resolveTarget() {
         var href = window.location.href;
         var search = window.location.search;
 
-        // 1. Google redirect URL
         var gMatch = href.match(
           /(?:https?:\/\/)?google\.[a-z.]+(?:\/|%2F)url(?:\?|%3F)([^\s"'<>]*)/i
         );
@@ -186,7 +161,6 @@
           }
         }
 
-        // 2. Direct Apps Script URL
         var execMatch = href.match(
           /(?:https?:\/\/|https?%3A%2F%2F)script\.google\.com(?:\/|%2F)macros(?:\/|%2F)s(?:\/|%2F)[A-Za-z0-9_-]+(?:\/|%2F)(?:exec|dev)(?:[^\s"'<>]*)/i
         );
@@ -203,42 +177,18 @@
           }
         }
 
-        // 3. Forward query parameters
         if (search && search.length > 1) {
           return APP_SCRIPT_BASE + search;
         }
 
-        // 4. Default login page
         return APP_SCRIPT_BASE;
       }
 
-      /* ---------------- LOAD APPLICATION ---------------- */
-
-      var target = resolveTarget();
-
-      var frame = document.getElementById('app-frame');
-      var loader = document.getElementById('loading');
-
-      frame.src = target;
-
-      frame.addEventListener('load', function () {
-        if (loader) {
-          loader.style.display = 'none';
-        }
-      });
-
-      // Show an error if the iframe fails to load
-      frame.addEventListener('error', function () {
-        if (loader) {
-          loader.textContent =
-            'Unable to load the application. Please check your internet connection.';
-        }
-      });
+      document.getElementById('app-frame').src = resolveTarget();
 
     })();
   </script>
 
-  <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
